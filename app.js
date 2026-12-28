@@ -1,5 +1,6 @@
 import { createPipeline, MAX_DELAY_MS } from './pipeline.js';
 import { canRecord, startRecording } from './recorder.js';
+import { initServe } from './serve.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('live');
@@ -22,6 +23,8 @@ let session = 0;         // カメラやバッファを作り直すたびに増�
 let lastCapture = -Infinity;
 let paused = false;
 let started = false;
+let suspended = false;   // サーブの編集・一覧を開いている間はバッファを止める
+let shownTime = 0;       // いま画面に出ている映像の時刻
 let wakeLock = null;
 const failedCodecs = new Set();
 
@@ -43,6 +46,7 @@ function resetBuffer() {
   session++;
   active?.pipeline.close();
   active = null;
+  shownTime = 0;
   lastCapture = -Infinity;
   outputCtx.clearRect(0, 0, output.width, output.height);
 }
@@ -61,7 +65,7 @@ async function buildBuffer() {
 }
 
 function captureFrame(now) {
-  if (!stream || building || !video.videoWidth || video.readyState < 2) return;
+  if (!stream || suspended || building || !video.videoWidth || video.readyState < 2) return;
   // 端末の向きが変わると映像の縦横も変わるので、バッファを作り直す
   if (active && (active.vw !== video.videoWidth || active.vh !== video.videoHeight)) resetBuffer();
   if (!active) { buildBuffer(); return; }
@@ -105,7 +109,7 @@ function tick() {
   const now = performance.now();
   if (recording) renderRecordTime(now);
   if (!hasFrameCallback && now - lastCapture > 30) captureFrame(now);
-  if (!stream || paused) { $('wait').hidden = true; return; }
+  if (!stream || paused || suspended) { $('wait').hidden = true; return; }
 
   const target = now - settings.delay * 1000;
   const start = active?.pipeline.start;
@@ -115,6 +119,7 @@ function tick() {
     $('waitCount').textContent = Math.ceil(remaining);
     return;
   }
+  shownTime = target;
   try {
     active.pipeline.draw(target, paint);
   } catch (e) {
@@ -159,6 +164,29 @@ async function startCamera() {
   video.srcObject = next;
   await video.play().catch((e) => { if (e.name !== 'AbortError') throw e; });
 }
+
+// ---- サーブの保存と比較 ----
+
+initServe({
+  // 表示中の場面の前後を切り出す。まだ何も映っていなければ直近を使う
+  async capture() {
+    const buffer = await active?.pipeline.snapshot();
+    if (!buffer) return null;
+    const last = buffer.frames.at(-1).time;
+    const visible = shownTime >= buffer.frames[0].time;
+    return {
+      clip: { ...buffer, width: capture.width, height: capture.height },
+      time: visible ? shownTime : last,
+    };
+  },
+  suspend() { suspended = true; },
+  resume() {
+    if (!suspended) return;
+    suspended = false;
+    setPaused(false);
+    resetBuffer();
+  },
+});
 
 // ---- 録画 ----
 

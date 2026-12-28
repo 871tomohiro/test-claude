@@ -2,6 +2,8 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<!-- 外部との通信をすべて禁止する。MediaPipeが利用統計をGoogleに送るのもここで止まる -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>おくれミラー</title>
 <meta name="description" content="カメラの映像を数秒遅らせて再生し、自分の動きをすぐに確認できるアプリ">
@@ -33,7 +35,9 @@
     <button id="plus" aria-label="遅れを1秒長くする">＋</button>
   </div>
   <div class="actions">
-    <button id="pause" class="primary">一時停止</button>
+    <button id="pause">一時停止</button>
+    <button id="saveServe" class="primary">サーブを保存</button>
+    <button id="openServes">サーブ一覧</button>
     <button id="record">録画開始</button>
     <button id="flip">カメラ切替</button>
     <button id="mirror" aria-pressed="false">左右反転</button>
@@ -44,8 +48,58 @@
   <h1>おくれミラー</h1>
   <p>カメラの映像を数秒遅れで再生します。動いたあとに画面を見れば、自分の動きをすぐに確認できます。</p>
   <button id="start" class="primary">カメラを開始</button>
+  <button id="introServes">保存したサーブを見る</button>
   <p id="error" role="alert" hidden></p>
-  <p class="note">映像は端末の中だけで処理され、外部に送信されません。録画は、保存を選んだときだけ端末に残ります。</p>
+  <p class="note">映像は端末の中だけで処理され、外部に送信されません。サーブと録画は、保存を選んだときだけ端末に残ります。</p>
+</section>
+
+<section id="editor" class="screen" role="dialog" aria-modal="true" aria-labelledby="editorTitle" hidden>
+  <h2 id="editorTitle">ボールを打った瞬間に合わせる</h2>
+  <canvas id="editorView"></canvas>
+  <div class="scrub">
+    <button id="editorPrev" aria-label="1コマ戻る">◀</button>
+    <input id="editorSeek" type="range" min="0" step="1" aria-label="場面の位置">
+    <button id="editorNext" aria-label="1コマ進む">▶</button>
+  </div>
+  <p id="editorHint" class="note" role="status"></p>
+  <fieldset><legend>回転</legend><div id="spin" class="chips"></div></fieldset>
+  <fieldset><legend>コース</legend><div id="course" class="chips"></div></fieldset>
+  <fieldset><legend>ラケットを持つ手</legend><div id="hand" class="chips"></div></fieldset>
+  <div class="actions">
+    <button id="editorCancel">やめる</button>
+    <button id="editorSave" class="primary">保存</button>
+  </div>
+</section>
+
+<section id="serves" class="screen" role="dialog" aria-modal="true" aria-labelledby="servesTitle" hidden>
+  <h2 id="servesTitle">サーブ一覧</h2>
+  <p id="servesHint" class="note" role="status"></p>
+  <ul id="serveList"></ul>
+  <div class="actions">
+    <button id="servesClose">閉じる</button>
+    <button id="compare" class="primary" disabled>2本を比べる</button>
+  </div>
+</section>
+
+<section id="comparison" class="screen" role="dialog" aria-modal="true" aria-labelledby="comparisonTitle" hidden>
+  <h2 id="comparisonTitle">フォームの比較</h2>
+  <p id="legend"></p>
+  <div id="progress" role="status"><p id="progressText"></p><progress id="progressBar" max="1" value="0"></progress></div>
+  <p id="comparisonError" role="alert" hidden></p>
+  <div id="comparisonBody" hidden>
+    <canvas id="comparisonView"></canvas>
+    <div class="scrub">
+      <button id="comparisonPlay">再生</button>
+      <input id="comparisonSeek" type="range" min="-2000" max="800" step="10" aria-label="打球を0とした時刻">
+      <output id="comparisonTime"></output>
+    </div>
+    <div class="chips" id="viewMode"></div>
+    <p class="score"><strong id="score"></strong><span>打つまでのフォームの一致度</span></p>
+    <ol id="phases"></ol>
+    <p id="tempo"></p>
+    <p class="note">骨格の動きだけを比べた目安です。ラケットの角度やボールの回転は含みません。カメラの位置が違う動画どうしでは、正しく比べられません。</p>
+  </div>
+  <div class="actions"><button id="comparisonClose">一覧に戻る</button></div>
 </section>
 
 <section id="result" role="dialog" aria-modal="true" aria-label="録画した動画" hidden>

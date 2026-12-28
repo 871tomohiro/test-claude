@@ -110,6 +110,23 @@ class CodecPipeline {
     }
   }
 
+  /** 貯めた映像の写しを返す。 */
+  async snapshot() {
+    if (!this.chunks.length || !this.decoderConfig) return null;
+    const { config, chunks } = { config: this.decoderConfig, chunks: [...this.chunks] };
+    const { codec, description, codedWidth, codedHeight } = config;
+    return {
+      kind: 'codec',
+      config: { codec, codedWidth, codedHeight, ...(description && { description: copyBytes(description) }) },
+      first: 0,
+      frames: chunks.map(({ time, key, chunk }) => {
+        const data = new Uint8Array(chunk.byteLength);
+        chunk.copyTo(data);
+        return { time, key, data };
+      }),
+    };
+  }
+
   close() {
     this.closed = true;
     this.clearDecoded();
@@ -164,7 +181,20 @@ class JpegPipeline {
     }
   }
 
+  async snapshot() {
+    if (!this.frames.length) return null;
+    const frames = await Promise.all(this.frames.map(async ({ time, blob }) => (
+      { time, key: true, data: new Uint8Array(await blob.arrayBuffer()) })));
+    return { kind: 'jpeg', first: 0, frames };
+  }
+
   close() { this.closed = true; this.frames = []; }
+}
+
+function copyBytes(source) {
+  return ArrayBuffer.isView(source)
+    ? new Uint8Array(source.buffer, source.byteOffset, source.byteLength).slice()
+    : new Uint8Array(source).slice();
 }
 
 export function fitSize(width, height, maxEdge) {
