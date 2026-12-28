@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>おくれミラー</title>
+<meta name="description" content="カメラの映像を数秒遅らせて再生し、自分の動きをすぐに確認できるアプリ">
+<meta name="theme-color" content="#0b0d10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="おくれミラー">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="output" aria-label="遅れて再生される映像"></canvas>
+  <video id="live" playsinline muted autoplay aria-label="現在の映像"></video>
+  <div id="wait" hidden><strong id="waitCount"></strong><span>秒後に再生が始まります</span></div>
+  <p id="pausedBadge" hidden>一時停止中</p>
+</main>
+
+<section id="controls" hidden>
+  <div class="delay">
+    <button id="minus" aria-label="遅れを1秒短くする">−</button>
+    <label for="delay"><output id="delayText" for="delay"></output>
+      <input id="delay" type="range" min="1" max="60" step="1"></label>
+    <button id="plus" aria-label="遅れを1秒長くする">＋</button>
+  </div>
+  <div class="actions">
+    <button id="flip">カメラ切替</button>
+    <button id="pause" class="primary">一時停止</button>
+    <button id="mirror" aria-pressed="false">左右反転</button>
+  </div>
+</section>
+
+<section id="intro">
+  <h1>おくれミラー</h1>
+  <p>カメラの映像を数秒遅れで再生します。動いたあとに画面を見れば、自分の動きをすぐに確認できます。</p>
+  <button id="start" class="primary">カメラを開始</button>
+  <p id="error" role="alert" hidden></p>
+  <p class="note">映像は端末の中だけで処理され、保存も送信もされません。</p>
+</section>
+<script type="module" src="app.js"></script>
+</body>
+</html>
