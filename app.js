@@ -1,4 +1,5 @@
 import { createPipeline, MAX_DELAY_MS } from './pipeline.js';
+import { canRecord, startRecording } from './recorder.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('live');
@@ -102,6 +103,7 @@ if (hasFrameCallback) {
 function tick() {
   requestAnimationFrame(tick);
   const now = performance.now();
+  if (recording) renderRecordTime(now);
   if (!hasFrameCallback && now - lastCapture > 30) captureFrame(now);
   if (!stream || paused) { $('wait').hidden = true; return; }
 
@@ -124,6 +126,7 @@ requestAnimationFrame(tick);
 // ---- カメラ ----
 
 function stopCamera() {
+  recording?.stop(); // カメラを止める前に終えて、そこまでの録画を残す
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
   video.srcObject = null;
@@ -156,6 +159,73 @@ async function startCamera() {
   video.srcObject = next;
   await video.play().catch((e) => { if (e.name !== 'AbortError') throw e; });
 }
+
+// ---- 録画 ----
+
+let recording = null;
+let resultFile = null;
+
+function renderRecordTime(now) {
+  const s = Math.floor((now - recording.startedAt) / 1000);
+  const text = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  if ($('recordTime').textContent !== text) $('recordTime').textContent = text;
+}
+
+function renderRecording() {
+  $('record').textContent = recording ? '録画停止' : '録画開始';
+  $('record').classList.toggle('recording', !!recording);
+  $('recordBadge').hidden = !recording;
+  $('flip').disabled = !!recording; // カメラを替えると録画が途切れるため
+}
+
+function showResult(file) {
+  resultFile = file;
+  $('resultError').hidden = !!file;
+  $('resultVideo').hidden = !file;
+  $('download').hidden = !file;
+  $('share').hidden = !file || !navigator.canShare?.({ files: [file] });
+  $('closeResult').textContent = file ? '保存せずに閉じる' : '閉じる';
+  if (file) {
+    const url = URL.createObjectURL(file);
+    $('resultVideo').src = url;
+    $('download').href = url;
+    $('download').download = file.name;
+  }
+  $('result').hidden = false;
+}
+
+const markSaved = () => { $('closeResult').textContent = '閉じる'; };
+
+$('record').hidden = !canRecord;
+$('record').addEventListener('click', () => {
+  if (recording) { recording.stop(); return; }
+  if (!stream) return;
+  try {
+    recording = startRecording(stream, (file) => {
+      recording = null;
+      renderRecording();
+      showResult(file);
+    });
+    renderRecording();
+  } catch (e) {
+    console.warn(e);
+    showResult(null);
+  }
+});
+$('share').addEventListener('click', async () => {
+  try {
+    await navigator.share({ files: [resultFile] });
+    markSaved();
+  } catch (e) { if (e.name !== 'AbortError') console.warn(e); }
+});
+$('download').addEventListener('click', markSaved);
+$('closeResult').addEventListener('click', () => {
+  $('result').hidden = true;
+  $('resultVideo').removeAttribute('src');
+  $('resultVideo').load();
+  if (resultFile) URL.revokeObjectURL($('download').href);
+  resultFile = null;
+});
 
 const ERRORS = {
   NotAllowedError: 'カメラの使用が許可されていません。ブラウザの設定でこのサイトのカメラを許可してから、もう一度お試しください。',
@@ -231,7 +301,7 @@ $('flip').addEventListener('click', async () => {
   save();
   setPaused(false);
   $('flip').disabled = true;
-  try { await startCamera(); } catch (e) { showError(e); } finally { $('flip').disabled = false; }
+  try { await startCamera(); } catch (e) { showError(e); } finally { $('flip').disabled = !!recording; }
 });
 
 // 画面を離れている間はカメラを止め、戻ったら自動で再開する

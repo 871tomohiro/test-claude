@@ -19,7 +19,10 @@
   <canvas id="output" aria-label="遅れて再生される映像"></canvas>
   <video id="live" playsinline muted autoplay aria-label="現在の映像"></video>
   <div id="wait" hidden><strong id="waitCount"></strong><span>秒後に再生が始まります</span></div>
-  <p id="pausedBadge" hidden>一時停止中</p>
+  <div id="badges">
+    <p id="recordBadge" hidden>● 録画中 <span id="recordTime"></span></p>
+    <p id="pausedBadge" hidden>一時停止中</p>
+  </div>
 </main>
 
 <section id="controls" hidden>
@@ -30,8 +33,9 @@
     <button id="plus" aria-label="遅れを1秒長くする">＋</button>
   </div>
   <div class="actions">
-    <button id="flip">カメラ切替</button>
     <button id="pause" class="primary">一時停止</button>
+    <button id="record">録画開始</button>
+    <button id="flip">カメラ切替</button>
     <button id="mirror" aria-pressed="false">左右反転</button>
   </div>
 </section>
@@ -41,7 +45,17 @@
   <p>カメラの映像を数秒遅れで再生します。動いたあとに画面を見れば、自分の動きをすぐに確認できます。</p>
   <button id="start" class="primary">カメラを開始</button>
   <p id="error" role="alert" hidden></p>
-  <p class="note">映像は端末の中だけで処理され、保存も送信もされません。</p>
+  <p class="note">映像は端末の中だけで処理され、外部に送信されません。録画は、保存を選んだときだけ端末に残ります。</p>
+</section>
+
+<section id="result" role="dialog" aria-modal="true" aria-label="録画した動画" hidden>
+  <video id="resultVideo" playsinline controls></video>
+  <p id="resultError" role="alert" hidden>録画できませんでした。もう一度お試しください。</p>
+  <div class="actions">
+    <button id="share" class="primary">共有・写真に保存</button>
+    <a id="download" class="button">ファイルに保存</a>
+    <button id="closeResult">保存せずに閉じる</button>
+  </div>
 </section>
 <script type="module" src="app.js"></script>
 </body>
